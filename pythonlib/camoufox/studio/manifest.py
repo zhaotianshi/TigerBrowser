@@ -15,7 +15,7 @@ from .store import StoreError, _json, _now
 from .workspace import WorkspaceLock
 
 
-def _tree(directory, *, allowed_roots=(), portable=False):
+def _tree(directory, *, allowed_roots=(), portable=False, exclude=()):
     directory = Path(directory).resolve()
     roots = (directory, *(Path(root).resolve() for root in allowed_roots))
     if not directory.is_dir():
@@ -24,6 +24,8 @@ def _tree(directory, *, allowed_roots=(), portable=False):
     count = 0
     ordering = (lambda path: path.relative_to(directory).as_posix()) if portable else None
     for path in sorted(directory.rglob('*'), key=ordering):
+        if path.relative_to(directory).as_posix() in exclude:
+            continue
         resolved = path.resolve()
         if not any(resolved.is_relative_to(root) for root in roots):
             raise StoreError('runtime_path_escape')
@@ -56,7 +58,7 @@ def _host_id(*, create=False):
     return validate_id(path.read_text(encoding='ascii'))
 
 
-def capture(store, *, create_host=False, executable_path=None, addon_paths=None):
+def capture(store, *, create_host=False, executable_path=None, addon_paths=None, portable_browser=False):
     """Record actual launch artifacts, not the page's spoofed device values."""
     if os.environ.get(CUSTOM_MODEL_ENV) or not is_pinned():
         raise StoreError('runtime_model_mismatch')
@@ -83,7 +85,10 @@ def capture(store, *, create_host=False, executable_path=None, addon_paths=None)
     return {'format': 1, 'mode': 'headless', 'host_id': _host_id(create=create_host),
             'host': {'system': platform.system(), 'machine': platform.machine(),
                      'release': platform.release(), 'version': platform.version()},
-            'browser': _tree(binary.parent), 'addons': sorted(_tree(Path(path)) for path in addons),
+            # The installation register is host-local; the payload remains content-bound.
+            'browser': _tree(binary.parent, portable=portable_browser,
+                             exclude=('version.json',) if portable_browser else ()),
+            'addons': sorted(_tree(Path(path), portable=portable_browser) for path in addons),
             'native_font_directories': native_fonts, 'model': PIN['sha256'],
             'packages': {name: version(name) for name in ('camoufox', 'fpgen', 'playwright')}}
 

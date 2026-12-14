@@ -45,6 +45,7 @@ At first launch, enter the server address exactly as configured by its `--origin
 | --- | --- |
 | Profiles, proxies and desktop setup | [TigerBrowser user guide](docs/studio.md) |
 | Team server deployment and network access | [Team server guide](docs/studio-team-service.md) |
+| Move one stopped environment | [Encrypted profile backup](docs/studio-profile-backup.md) |
 | Browser automation and integrations | [Automation API](docs/studio-automation.md) |
 | Source builds and contributions | [Contributing](CONTRIBUTING.md) |
 | Release process | [Client releases](docs/studio-releases.md) |

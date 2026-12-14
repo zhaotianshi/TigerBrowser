@@ -583,6 +583,23 @@ rules:
       links and all other data links remain unsafe. Excluding a runtime lock is
       never evidence that the original process has stopped.
 
+  - id: studio-profile-backups-retire-only-the-selected-environment
+    title: Encrypted profile transfer retires the stopped source and selects routing at the destination
+    check: manual
+    evidence:
+      - "https://github.com/zhaotianshi/TigerBrowser/issues/5: console transfer, local proxy selection and source deletion"
+      - "docs/studio-profile-backup.md: administrator setup and archive lifecycle"
+      - "pythonlib/tests/test_studio_profile_backup.py: authentication, archive contents, retirement, routing and import recovery"
+    rationale: >-
+      A package from a trusted server binds one destination workspace. The stopped
+      source is archived and fenced before the encrypted package is delivered.
+      Target import authenticates and verifies data before publication, checks
+      the actual runtime, and uses only the destination server's proxy. Completed
+      imports do not overwrite existing data and a deleted import cannot be
+      replayed. The server keeps only the state needed to enforce retirement and
+      replay protection. Administrators can delete the retired source through
+      normal profile management. Artifact files and keys remain under operator control.
+
   - id: studio-crash-recovery-needs-a-kernel-lifetime-proof
     title: Explicit recovery requires a stopped kernel boundary and preserves durable ownership evidence
     check: manual

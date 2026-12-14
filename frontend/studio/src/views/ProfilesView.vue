@@ -11,8 +11,10 @@ import ProfileEditorModal from '../components/profiles/ProfileEditorModal.vue'
 import ProfileDetailsModal from '../components/profiles/ProfileDetailsModal.vue'
 import DeleteProfileModal from '../components/profiles/DeleteProfileModal.vue'
 import CookieModal from '../components/profiles/CookieModal.vue'
+import ProfileBackupModal from '../components/profiles/ProfileBackupModal.vue'
 import {
   Globe,
+  Upload,
   PlayCircle,
   Radio,
   Plus,
@@ -34,6 +36,7 @@ const detailsProfileId = ref<string | null>(null)
 
 const showDeleteModal = ref(false)
 const showCookieModal = ref(false)
+const backup = ref<{ profile: ProfileSummary | null } | null>(null)
 
 onMounted(() => {
   profilesStore.fetchProfiles()
@@ -91,6 +94,12 @@ function openCookieModal() {
         >
           <Plus :size="16" />
           <span>创建环境</span>
+        </Button>
+
+        <Button v-if="authStore.isAdmin && authStore.capabilities?.profile_backups"
+          variant="default" @click="backup = { profile: null }">
+          <Upload :size="16" />
+          <span>导入环境备份</span>
         </Button>
 
         <Button
@@ -170,6 +179,7 @@ function openCookieModal() {
         :on-edit="openEditModal"
         :on-details="openDetailsModal"
         :on-delete="openDeleteModal"
+        :on-backup="profile => backup = { profile }"
         :on-cookies="openCookieModal"
       />
 
@@ -195,6 +205,8 @@ function openCookieModal() {
       v-model="showDeleteModal"
       :profiles="profilesStore.selectedProfiles"
     />
+
+    <ProfileBackupModal v-if="backup" :profile="backup.profile" @close="backup = null" />
 
     <CookieModal
       v-model="showCookieModal"

@@ -144,6 +144,8 @@ source updates may proceed while publication is deferred. See the
 `camoufox studio-check --mode headless` reports static host prerequisites as
 JSON without changing the browser selection or a workspace; see
 [preflight and workspace locks](../docs/studio-preflight.md).
+The console supports [encrypted export and import of one stopped environment](../docs/studio-profile-backup.md). The destination chooses its own proxy, and administrators can remove the retired source after checking the import.
+
 [Encrypted stopped snapshots](../docs/studio-backup.md) and
 [stopped server migration](../docs/studio-migration.md) cover backup and moving
 a server. [The Studio guide](../docs/studio.md) describes the workflow and data

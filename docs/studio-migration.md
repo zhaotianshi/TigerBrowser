@@ -1,5 +1,7 @@
 # Studio 服务器停机迁移
 
+单个环境可通过控制台[导出和导入加密备份](studio-profile-backup.md)，由目标工作区选择代理。
+
 适用于旧服务器仍可操作、迁移后停止使用旧工作区的场景。新服务器保留 Profile ID、
 固定指纹配置、身份历史、Cookie、localStorage、IndexedDB、成员账号和授权。
 成员使用原账号密码重新登录；旧登录 Cookie、会话和运行能力不会迁移。

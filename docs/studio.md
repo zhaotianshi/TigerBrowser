@@ -449,6 +449,8 @@ directories. Import creates new IDs and remaps proxy bindings, leaving existing
 profiles intact. Re-enter proxy passwords on the destination computer. This is a
 configuration transfer, not a full session backup.
 
+For one stopped environment, use [encrypted export and import](studio-profile-backup.md) in the console and select the route on the destination server.
+
 Back up a server workspace with [encrypted stopped snapshots](studio-backup.md);
 snapshots are refused while any profile is checked out. Passwords remain in the
 OS credential service and are not part of a snapshot; a restored workspace on

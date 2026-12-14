@@ -102,6 +102,25 @@ export async function apiBatchProfiles(
   return result.items
 }
 
+const BACKUP_TIMEOUT_MS = 15 * 60_000
+
+export async function apiExportProfile(id: string, revision: number, targetWorkspaceId: string): Promise<Blob> {
+  return api.request<Blob>(`/profiles/${id}/backup`, {
+    method: 'POST',
+    body: { revision, target_workspace_id: targetWorkspaceId },
+    timeoutMs: BACKUP_TIMEOUT_MS,
+  })
+}
+
+export async function apiImportProfile(file: File, proxyId: string): Promise<{ profile_id: string }> {
+  return api.request('/profile-backups/import', {
+    method: 'POST',
+    body: file,
+    headers: { 'Content-Type': 'application/octet-stream', 'X-Profile-Proxy': proxyId },
+    timeoutMs: BACKUP_TIMEOUT_MS,
+  })
+}
+
 export async function apiGetIdentity(id: string): Promise<any> {
   return api.get<any>(`/profiles/${id}/identity`)
 }

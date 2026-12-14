@@ -20,6 +20,7 @@ export interface Capabilities {
   team_automation: boolean
   online_maintenance: boolean
   secure_transport: boolean
+  profile_backups?: boolean
   private_network_only: boolean
   client_allowlist: boolean
   key_codes: string[]
