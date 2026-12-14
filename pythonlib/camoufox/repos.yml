@@ -8,7 +8,8 @@ browsers:
   # Fallback to camoufox org
   - repo: daijro/camoufox, camoufox/camoufox
     name: Official
-    pattern: "{name}-{version}-{build}-{os}.{arch}.zip"
+    # Camoucat releases use a different executable layout.
+    pattern: "camoufox-{version}-{build}-{os}.{arch}.zip"
     versions:
       - python_library:
           min: "0.5.0"

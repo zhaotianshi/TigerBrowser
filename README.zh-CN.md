@@ -75,6 +75,8 @@ Canvas、WebGL 像素和 ClientRects 保持浏览器真实渲染结果。项目�
 - 支持 Playwright Cookie JSON 导入和导出。
 - 配置导出不包含密码、生成身份、Cookie、历史记录或浏览器目录。
 
+内置启动器从官方发布中选择文件名以 `camoufox-` 开头的浏览器安装包。
+
 ## 快速开始
 
 ### 部署服务器

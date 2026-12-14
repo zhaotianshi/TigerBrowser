@@ -137,6 +137,24 @@ def test_the_fetcher_accepts_only_the_paired_asset_by_default(tmp_path, monkeypa
     assert (newer is not None) is accepts_newer
 
 
+def test_official_browser_selection_uses_camoufox_packages(tmp_path, monkeypatch):
+    _setup(tmp_path, monkeypatch, pin={}, installed=[], config={})
+    config = pkgman.RepoConfig.get_default()
+    camoucat = {'name': 'camoucat-159.0-beta.47-lin.x86_64.zip',
+                'browser_download_url': 'https://example.invalid/camoucat.zip'}
+    camoufox = {'name': 'camoufox-159.0-beta.43-lin.x86_64.zip',
+                'browser_download_url': 'https://example.invalid/camoufox.zip'}
+    releases = [{'assets': [camoucat]}, {'assets': [camoufox]}]
+    versions = pkgman.list_available_versions(config, spoof_os='lin', spoof_arch='x86_64', releases=releases)
+    assert [version.url for version in versions] == [camoufox['browser_download_url']]
+
+    fetcher = pkgman.CamoufoxFetcher.__new__(pkgman.CamoufoxFetcher)
+    fetcher.repo_config = config
+    fetcher.pattern = config.build_pattern(spoof_os='lin', spoof_arch='x86_64')
+    assert fetcher.check_asset(camoucat) is None
+    assert fetcher.check_asset(camoufox)[1] == camoufox['browser_download_url']
+
+
 @pytest.mark.parametrize("raw,expected", [
     ("0.5.8", (0, 5, 8)),
     ("0.5.8b1", (0, 5, 8)),

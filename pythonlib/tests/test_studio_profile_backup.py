@@ -71,6 +71,7 @@ def test_transfer_preserves_data_and_uses_only_destination_proxy(tmp_path, trans
     source, key, target, target_key, profile, proxy, identity, other = transfer
     with client_for(source, key) as origin, client_for(target, target_key) as destination:
         source_headers, target_headers = login(origin), login(destination)
+        existing = target.get_profile(other['id'])
         assert origin.get(PREFIX + '/me').json()['capabilities']['profile_backups']
         profile_id = profile['id']
         denied = export(origin, {'Origin': ORIGIN}, profile, target.workspace_id())
@@ -100,7 +101,7 @@ def test_transfer_preserves_data_and_uses_only_destination_proxy(tmp_path, trans
         imported = target.get_profile(profile_id)
         assert imported['proxy_id'] == proxy['id'] and imported['identity'] == identity
         assert (target.profile_dir(profile_id) / 'cookies.sqlite').read_bytes() == b'synthetic website data'
-        assert target.get_profile(other['id']) == other
+        assert target.get_profile(other['id']) == existing
 
         archived = source.get_profile(profile_id)
         detail = origin.get(PREFIX + f'/profiles/{profile_id}').json()
@@ -123,7 +124,6 @@ def test_transfer_preserves_data_and_uses_only_destination_proxy(tmp_path, trans
         target.delete_profile(profile_id, remove_data=True)
         replay = upload(destination, target_headers, backup.content, proxy['id'])
         assert replay.json()['error'] == 'profile_transfer_conflict'
-
 
 
 def test_backup_cannot_be_imported_into_a_different_workspace(tmp_path, transfer):

@@ -192,6 +192,20 @@ rules:
       except_paths: ["pythonlib/pyproject.toml"]
       allowed_forms: ["-e ../pythonlib", "-e ./pythonlib", "-e pythonlib"]
 
+  - id: official-browser-selection-matches-the-camoufox-layout
+    title: The bundled launcher discovers official Camoufox browser packages by their artifact names
+    check: manual
+    evidence:
+      - "https://github.com/daijro/camoucat/pull/1196: Camoucat renamed the archives and platform executables"
+      - "https://github.com/zhaotianshi/TigerBrowser/actions/runs/49233407718: source and native gates downloaded an incompatible archive"
+      - "pythonlib/tests/test_browser_pin.py: official listing and direct fetch share the archive filter"
+    rationale: >-
+      The same upstream release repository publishes Camoufox and Camoucat
+      archives. The bundled launcher expects the Camoufox executable layout.
+      Official asset discovery admits the Camoufox name before selecting the
+      newest supported build. A compatible artifact is selected by the shared
+      repository configuration for both the CLI and the Studio kernel cache.
+
   - id: launch-failure-tears-down-playwright
     title: A failed launch must not leak the Playwright session
     check: automated

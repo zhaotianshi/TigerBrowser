@@ -230,7 +230,7 @@ Interactive selector:
 > camoufox set
 ```
 
-You can also pass a specifier to pin a specific version or choose a channel to follow directly. Following `official/stable` pulls the latest stable version from the official repo on `camoufox fetch`:
+You can also pass a specifier to pin a specific version or choose a channel to follow directly. Following `official/stable` pulls the latest stable `camoufox-*.zip` package for the current platform from the official repository:
 
 ```bash
 > camoufox set official/stable
