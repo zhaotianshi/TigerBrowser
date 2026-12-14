@@ -5,6 +5,7 @@
 TigerBrowser is a team workspace for persistent browser profiles. A team server manages profiles, members, permissions and browser versions. Members access the workspace in a web browser or through the TigerBrowser desktop client.
 
 TigerBrowser uses published [Camoufox](https://github.com/daijro/camoufox) browser builds and preserves the Camoufox Python API. The workspace console currently uses Simplified Chinese.
+The bundled launcher selects official Camoufox browser archives published with a `camoufox-` file name.
 
 ## What you can do
 
@@ -45,6 +46,7 @@ At first launch, enter the server address exactly as configured by its `--origin
 | --- | --- |
 | Profiles, proxies and desktop setup | [TigerBrowser user guide](docs/studio.md) |
 | Team server deployment and network access | [Team server guide](docs/studio-team-service.md) |
+| Move one stopped environment | [Encrypted profile backup](docs/studio-profile-backup.md) |
 | Browser automation and integrations | [Automation API](docs/studio-automation.md) |
 | Source builds and contributions | [Contributing](CONTRIBUTING.md) |
 | Release process | [Client releases](docs/studio-releases.md) |

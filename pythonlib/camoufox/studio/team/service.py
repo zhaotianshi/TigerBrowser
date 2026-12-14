@@ -7,6 +7,7 @@ import json
 import os
 import secrets
 import shutil
+import tempfile
 import time
 from collections import OrderedDict
 from contextlib import asynccontextmanager
@@ -17,6 +18,7 @@ from uuid import uuid4
 
 from anyio import CancelScope
 from fastapi import FastAPI, Request, WebSocket
+from starlette.background import BackgroundTask
 from starlette.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from starlette.websockets import WebSocketDisconnect, WebSocketState
 
@@ -49,7 +51,12 @@ ERROR_STATUS = {
     'checkout_conflict': 409, 'checkout_incomplete': 409, 'checkout_committing': 409,
     'identity_present': 409, 'unsafe_profile_data': 409, 'invalid_kernel': 400, 'not_found': 404,
     'file_not_found': 404, 'invalid_archive_entry': 400, 'file_limit': 413, 'size_limit': 413,
-    'kernel_not_cached': 404,
+    'kernel_not_cached': 404, 'profile_retired': 409,
+    'profile_transfer_destination': 409, 'profile_transfer_conflict': 409,
+    'profile_transfer_proxy_required': 400, 'profile_transfer_runtime': 409,
+    'profile_transfer_unavailable': 409,
+    'invalid_profile_archive': 400, 'invalid_backup_key': 400, 'backup_authentication_failed': 400,
+    'unsupported_backup_format': 400, 'workspace_quarantined': 409,
 }
 CHECKOUT_FIELDS = ('member_name', 'device_name', 'platform', 'created_at', 'heartbeat_at')
 
@@ -350,8 +357,10 @@ class TeamService:
                 for archived in (False, True):
                     for profile in access.list_profiles(archived):
                         run = self.repository.latest_run(profile['id'])
-                        profiles.append(public_profile(profile, session, run, proxies.get(profile['proxy_id']),
-                                                       self.repository.active_checkout(profile['id'])))
+                        item = public_profile(profile, session, run, proxies.get(profile['proxy_id']),
+                                              self.repository.active_checkout(profile['id']))
+                        item['retired'] = profile['archived'] and self.store.profile_exported(profile['id'])
+                        profiles.append(item)
                 access.resolve()
                 return {'profiles': profiles}
             return await self.work(read)
@@ -366,6 +375,7 @@ class TeamService:
         proxies = access.list_proxy_summaries()
         item = public_profile(profile, access.resolve(), self.repository.latest_run(profile_id),
                               proxies.get(profile['proxy_id']), self.repository.active_checkout(profile_id))
+        item['retired'] = profile['archived'] and self.store.profile_exported(profile_id)
         if detail:
             item.update({key: profile[key] for key in PROFILE_FIELDS})
             item.update({key: profile[key] for key in ('created_at', 'updated_at', 'last_launch_at')})
@@ -682,9 +692,17 @@ class TeamService:
 def create_app(root, *, origin='http://127.0.0.1:8766', private_network_only=False,
                allow_client=(), browser_mode='disabled',
                engine_factory=BrowserEngine, execution_boundary=None,
-               automation=None, kernel_root=None, staging_root=None, client_root=None):
+               automation=None, kernel_root=None, staging_root=None, client_root=None, profile_backup_key=None):
     from .assets import built_assets
-    from ..backup import MAX_BYTES as MAX_RETURN_BODY
+    from ..backup import BackupError, MAX_BYTES as MAX_RETURN_BODY
+    from ..profile_backup import MAX_ARCHIVE, export_profile, import_profile
+    if profile_backup_key is not None:
+        from ..backup_cli import _key_file
+        if staging_root is None:
+            raise ValueError('Profile backups require --staging-root.')
+        protected = [Path(path).expanduser().resolve() for path in (root, staging_root, kernel_root, client_root)
+                     if path is not None]
+        profile_backup_key = _key_file(profile_backup_key, *protected)
     web_assets = built_assets(ASSETS)
     from .transport import allowed_client, client_allowlist, exact_origin, private_address, session_cookie
     parsed = exact_origin(origin)
@@ -772,6 +790,8 @@ def create_app(root, *, origin='http://127.0.0.1:8766', private_network_only=Fal
                 maximum = MAX_CONFIGURATION_BODY
             elif request.url.path == PREFIX + '/proxies/import':
                 maximum = MAX_PROXY_BODY
+            elif request.url.path == PREFIX + '/profile-backups/import':
+                maximum = MAX_ARCHIVE
             elif checkout_route(request.url.path) == 'return':
                 maximum = MAX_RETURN_BODY
             elif checkout_route(request.url.path) in ('files', 'identity', 'commit'):
@@ -893,6 +913,7 @@ def create_app(root, *, origin='http://127.0.0.1:8766', private_network_only=Fal
                                  'team_automation': service.automation is not None,
                                  'online_maintenance': False, 'secure_transport': secure,
                                  'private_network_only': private_only,
+                                 'profile_backups': profile_backup_key is not None,
                                  'client_allowlist': bool(allowed_networks),
                                  'key_codes': sorted(KEYS) if service.mode == 'remote' else []}}
 
@@ -1064,7 +1085,7 @@ def create_app(root, *, origin='http://127.0.0.1:8766', private_network_only=Fal
         async def remove(job):
             await service.work(member_store.require_admin)
             async with service.gate:
-                await service.work(service.repository.ensure_editable, profile_id)
+                await service.work(service.repository.ensure_editable, profile_id, allow_retired=True)
                 try:
                     await service.work(member_store.delete_profile_checked, profile_id, data['revision'],
                                        remove_data=data['remove_data'])
@@ -1190,6 +1211,114 @@ def create_app(root, *, origin='http://127.0.0.1:8766', private_network_only=Fal
         checkouts = checkout_service()
         async with transfer(data['checkout_id']), service.gate:
             return await service.work(checkouts.release, member_store.session_id, profile_id, data['checkout_id'])
+
+    def profile_backup_staging():
+        if profile_backup_key is None or service.checkouts is None:
+            raise TeamError('profile_transfer_unavailable', 409)
+        return service.checkouts.staging
+
+    export_slot = asyncio.Lock()
+
+    @app.post(PREFIX + '/profiles/{profile_id}/backup')
+    async def profile_backup(profile_id: str, request: Request):
+        member_store = await access(request, mutate=True, admin=True)
+        staging = profile_backup_staging()
+        data = fields(await body(request), ('revision', 'target_workspace_id'))
+        if export_slot.locked():
+            raise TeamError('service_busy', 409)
+        await export_slot.acquire()
+        temporary = None
+        cleaned = False
+
+        async def cleanup():
+            nonlocal cleaned
+            if cleaned:
+                return
+            cleaned = True
+            try:
+                if temporary is not None:
+                    with CancelScope(shield=True):
+                        await service.transfer_work(temporary.cleanup)
+            finally:
+                export_slot.release()
+
+        try:
+            temporary = tempfile.TemporaryDirectory(prefix='profile-export-', dir=staging)
+            async with transfer('profile-backup'):
+                async with service.gate:
+                    await service.work(service.read_profile, member_store, profile_id, detail=True)
+                    if (service.closing or service.failed or service.engine.recovery_required):
+                        raise TeamError('recovery_required', 503)
+                    if (service.maintenance_job is not None or profile_id in service.profile_jobs
+                            or profile_id in service.engine.sessions):
+                        raise TeamError('profile_busy', 409)
+                    service.profile_jobs[profile_id] = 'profile-backup'
+                try:
+                    path = await service.transfer_work(
+                        export_profile, service.store, profile_id, data['revision'], data['target_workspace_id'],
+                        Path(temporary.name), profile_backup_key, member_store.require_admin)
+                finally:
+                    async with service.gate:
+                        service.profile_jobs.pop(profile_id, None)
+            size = path.stat().st_size
+        except (BackupError, KeyError) as error:
+            await cleanup()
+            if isinstance(error, KeyError):
+                raise TeamError('not_found', 404) from None
+            code = str(error)
+            raise TeamError(code if code in ERROR_STATUS else 'invalid_profile_archive',
+                            ERROR_STATUS.get(code, 400)) from None
+        except BaseException:
+            await cleanup()
+            raise
+
+        async def content():
+            from ..backup import BLOCK
+            try:
+                with path.open('rb') as stream:
+                    while block := await asyncio.to_thread(stream.read, BLOCK):
+                        yield block
+            finally:
+                await cleanup()
+
+        return StreamingResponse(content(), media_type='application/octet-stream',
+                                 background=BackgroundTask(cleanup), headers={
+            'Content-Disposition': f'attachment; filename="{profile_id}.cfxprofile"',
+            'Content-Length': str(size),
+        })
+
+    @app.post(PREFIX + '/profile-backups/import')
+    async def import_profile_backup(request: Request):
+        member_store = await access(request, mutate=True, admin=True)
+        staging = profile_backup_staging()
+        if request.headers.get('content-type') != 'application/octet-stream':
+            raise TeamError('invalid_request')
+        proxy_id = request.headers.get('x-profile-proxy') or None
+        async with transfer('profile-backup'):
+            with tempfile.TemporaryDirectory(prefix='profile-import-', dir=staging) as temporary:
+                directory = Path(temporary)
+                encrypted = directory / 'profile.cfxprofile'
+                async with service.file_workers:
+                    await receive_stream(request, encrypted, MAX_ARCHIVE)
+                try:
+                    async with service.gate:
+                        if service.closing or service.failed or service.engine.recovery_required:
+                            raise TeamError('recovery_required', 503)
+                        if service.maintenance_job is not None:
+                            raise TeamError('service_busy', 409)
+                        service.profile_jobs['profile-backup-import'] = 'profile-backup'
+                    try:
+                        result = await service.transfer_work(
+                            import_profile, service.store, encrypted, directory, profile_backup_key, proxy_id,
+                            member_store.require_admin)
+                    finally:
+                        async with service.gate:
+                            service.profile_jobs.pop('profile-backup-import', None)
+                except BackupError as error:
+                    code = str(error)
+                    raise TeamError(code if code in ERROR_STATUS else 'invalid_profile_archive',
+                                    ERROR_STATUS.get(code, 400)) from None
+        return JSONResponse(result, status_code=201)
 
     @app.get(PREFIX + '/checkouts/{checkout_id}')
     async def checkout_manifest(checkout_id: str, request: Request):

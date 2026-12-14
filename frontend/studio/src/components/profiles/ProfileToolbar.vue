@@ -15,6 +15,7 @@ import {
   Info,
   ExternalLink,
   Cookie,
+  Download,
   EyeOff,
 } from 'lucide-vue-next'
 import {
@@ -33,6 +34,7 @@ const props = defineProps<{
   onEdit: () => void
   onDetails: (profile: ProfileSummary) => void
   onDelete: () => void
+  onBackup: (profile: ProfileSummary) => void
   onCookies: () => void
 }>()
 
@@ -282,11 +284,18 @@ function onOpenRemote() {
           <span>复制</span>
         </Button>
 
+        <Button v-if="authStore.isAdmin && authStore.capabilities?.profile_backups"
+          variant="default" size="compact" :disabled="count !== 1 || !allStopped"
+          @click="single && props.onBackup(single)">
+          <Download :size="14" />
+          <span>导出备份</span>
+        </Button>
+
         <!-- Archive / Restore -->
         <Button
           variant="default"
           size="compact"
-          :disabled="count === 0 || !authStore.isAdmin || !allStopped"
+          :disabled="count === 0 || !authStore.isAdmin || !allStopped || selected.some(p => p.retired)"
           :title="isArchivedView ? '恢复所选环境' : '归档所选环境'"
           @click="onToggleArchive"
         >

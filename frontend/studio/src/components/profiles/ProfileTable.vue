@@ -147,7 +147,7 @@ function formatLastLaunch(timestamp: string | null): string {
           <td class="td-status" data-label="状态">
             <Badge
               :status="profile.run?.state === 'stopped' && profile.run.error ? 'error' : profile.run?.state || 'stopped'"
-              :label="profile.run?.mode === 'headless' ? `无头 · ${profile.run.error && profile.run.state === 'stopped' ? '启动失败' : profile.run.state === 'running' ? '运行中' : profile.run.state === 'starting' ? '启动中' : '未运行'}` : undefined"
+              :label="profile.retired ? '已迁出' : profile.run?.mode === 'headless' ? `无头 · ${profile.run.error && profile.run.state === 'stopped' ? '启动失败' : profile.run.state === 'running' ? '运行中' : profile.run.state === 'starting' ? '启动中' : '未运行'}` : undefined"
               :title="profile.run?.error ? ERROR_MESSAGES[profile.run.error] || ERROR_MESSAGES.browser_failed : undefined"
             />
             <div v-if="profile.run?.state === 'stopped' && profile.run.error" class="run-error">

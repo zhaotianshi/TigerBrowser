@@ -64,11 +64,13 @@ class TeamRepository:
                 (profile_id,)).fetchone()
             return json.loads(row['data']) if row else None
 
-    def ensure_editable(self, profile_id, *, configuration_only=False):
+    def ensure_editable(self, profile_id, *, configuration_only=False, allow_retired=False):
         run = self.latest_run(profile_id)
         if run and run['state'] in ACTIVE_STATES:
             raise ValidationError('profile_busy')
         # Copying configuration never touches the checked-out site data.
+        if not allow_retired and not configuration_only and self.store.profile_exported(profile_id):
+            raise ValidationError('profile_retired')
         if not configuration_only and self.active_checkout(profile_id):
             raise ValidationError('profile_checked_out')
 

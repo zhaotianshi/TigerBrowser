@@ -479,6 +479,8 @@ failed。同成员相同 request_id、kind 和签名复用任务；类型或签�
 
 | 方法与路径 | 权限 | 请求/返回 |
 | --- | --- | --- |
+| `POST /profiles/{id}/backup` | admin | 接受 `revision`、`target_workspace_id`。先退役已停止的来源，再返回加密附件 |
+| `POST /profile-backups/import` | admin | 上传 `application/octet-stream`，使用 `X-Profile-Proxy` 选择目标代理，成功返回 201 及 `profile_id` |
 | `POST /profiles/batch` | 按 action | `action` 为 start/headless_start/stop/archive/restore；`items` 最多 50 项，每项自带 request_id，停止另带 run_id，归档/恢复另带 revision |
 | `GET /proxies` | admin | 脱敏代理数组；只有 `has_*` 标志，不回读凭据 |
 | `POST /proxies` | admin | 创建代理；返回 201 |

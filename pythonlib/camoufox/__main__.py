@@ -1206,8 +1206,11 @@ def studio_client_manifest(directory):
               help="Check-out return staging outside the workspace on the same filesystem; enables local runs.")
 @click.option("--client-root", type=click.Path(exists=True, file_okay=False, path_type=Path),
               help="Directory outside the workspace with desktop client installers and their manifest.json.")
+@click.option("--profile-backup-key", type=click.Path(exists=True, dir_okay=False, path_type=Path),
+              help="Protected key file shared by Studio servers that can exchange encrypted environments.")
 def studio_team_cmd(data_dir, origin, listen, cert, key, private_network_only, allow_client,
-                    browser_mode, automation_listen, automation_port, kernel_root, staging_root, client_root):
+                    browser_mode, automation_listen, automation_port, kernel_root, staging_root, client_root,
+                    profile_backup_key):
     """Serve authenticated team access on one fixed execution host without Qt."""
     try:
         from .studio.team.host import run
@@ -1215,7 +1218,7 @@ def studio_team_cmd(data_dir, origin, listen, cert, key, private_network_only, a
             private_network_only=private_network_only, allow_client=allow_client,
             browser_mode=browser_mode,
             automation_listen=automation_listen, automation_port=automation_port, kernel_root=kernel_root,
-            staging_root=staging_root, client_root=client_root)
+            staging_root=staging_root, client_root=client_root, profile_backup_key=profile_backup_key)
     except ModuleNotFoundError as error:
         if error.name not in ('fastapi', 'uvicorn', 'starlette', 'websockets', 'keyring', 'tzdata'):
             raise

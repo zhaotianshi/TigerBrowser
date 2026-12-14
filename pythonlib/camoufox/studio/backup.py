@@ -179,6 +179,9 @@ def _core_digest(connection):
     default = _metadata(connection, 'default_kernel')
     if default is not None:
         digest.update(_json(['default_kernel', default]).encode())
+    for row in connection.execute(
+            "SELECT key, value FROM workspace_metadata WHERE key GLOB 'profile_bundle_*' ORDER BY key"):
+        digest.update(_json(list(row)).encode())
     return digest.hexdigest()
 
 
@@ -195,6 +198,9 @@ def _clean(connection):
             connection.execute("SELECT 1 FROM team_checkouts WHERE state IN ('checked_out', 'returning')").fetchone()
             or connection.execute("SELECT 1 FROM workspace_metadata WHERE key LIKE 'checkout_commit:%'").fetchone()):
         raise BackupError('checkout_active')
+    if connection.execute("SELECT 1 FROM workspace_metadata WHERE "
+                          "key GLOB 'profile_bundle_in:*' AND value GLOB 'pending:*'").fetchone():
+        raise BackupError('profile_transfer_pending')
     if connection.execute('PRAGMA quick_check').fetchone()[0] != 'ok':
         raise BackupError('database_integrity')
     if connection.execute('PRAGMA foreign_key_check').fetchone():
@@ -224,12 +230,12 @@ def _key(key):
         raise BackupError('invalid_backup_key')
 
 
-def _encrypt(plain, target, key):
+def _encrypt(plain, target, key, *, magic=MAGIC):
     _key(key)
-    encryptor = Cobblestone128Encryptor(key, context=MAGIC)
+    encryptor = Cobblestone128Encryptor(key, context=magic)
     descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, 'wb') as output, Path(plain).open('rb') as source:
-        output.write(MAGIC)
+        output.write(magic)
         for block in iter(lambda: source.read(BLOCK), b''):
             output.write(encryptor.update(block))
         output.write(encryptor.finalize())
@@ -237,7 +243,7 @@ def _encrypt(plain, target, key):
         os.fsync(output.fileno())
 
 
-def _decrypt(archive, key, parent, max_bytes):
+def _decrypt(archive, key, parent, max_bytes, *, magic=MAGIC):
     _key(key)
     archive = Path(archive)
     _regular(archive)
@@ -246,9 +252,9 @@ def _decrypt(archive, key, parent, max_bytes):
     descriptor, name = tempfile.mkstemp(prefix='.studio-plain-', dir=parent)
     target = Path(name)
     try:
-        decryptor = Cobblestone128Decryptor(key, context=MAGIC)
+        decryptor = Cobblestone128Decryptor(key, context=magic)
         with os.fdopen(descriptor, 'wb') as output, archive.open('rb') as source:
-            if source.read(len(MAGIC)) != MAGIC:
+            if source.read(len(magic)) != magic:
                 raise BackupError('unsupported_backup_format')
             count = 0
             for block in iter(lambda: source.read(BLOCK), b''):

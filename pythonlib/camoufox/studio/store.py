@@ -48,6 +48,7 @@ ROLE_PERMISSIONS = {
 GROUP_PERMISSIONS = GRANT_PERMISSIONS - {'manage'}
 _EXPORT_KINDS = frozenset({"proxies", "profiles", "members", "sessions", "grants", "audit"})
 EXPORT_SCHEMA = "camoufox-studio"
+PROFILE_EXPORT = 'profile_bundle_out:'
 PROFILE_FIELDS = frozenset({
     "name", "group_name", "tags", "notes", "os", "locale", "timezone", "proxy_id",
     "start_urls", "headless", "humanize", "block_images", "archived", "fingerprint",
@@ -1282,6 +1283,13 @@ class ProfileStore:
             )
             return [_audit_data(row) for row in rows]
 
+    def profile_exported(self, profile_id, *, connection=None):
+        if connection is None:
+            with self._connect() as connection:
+                return self.profile_exported(profile_id, connection=connection)
+        return connection.execute('SELECT 1 FROM workspace_metadata WHERE key = ?',
+                                  (PROFILE_EXPORT + profile_id,)).fetchone() is not None
+
     def profile_dir(self, profile_id: str) -> Path:
         return self.root / "profiles" / validate_id(profile_id)
 
@@ -1414,6 +1422,8 @@ class ProfileStore:
     def _save_profile(self, connection, data, profile_id=None) -> dict:
         _fields(data, PROFILE_FIELDS)
         existing = self._get(connection, "profiles", profile_id) if profile_id is not None else {}
+        if existing and self.profile_exported(profile_id, connection=connection):
+            raise ValidationError('profile_retired')
         if existing.get('kernel') and data.get('kernel') == '':
             raise ValidationError('invalid_kernel')
         if not existing and isinstance(data.get("fingerprint", {}), dict):
@@ -1526,6 +1536,7 @@ class ProfileStore:
         connection.execute("DELETE FROM team_grants WHERE profile_id = ?", (profile_id,))
         connection.execute("DELETE FROM team_checkouts WHERE profile_id = ?", (profile_id,))
         connection.execute("DELETE FROM profiles WHERE id = ?", (profile_id,))
+        connection.execute("DELETE FROM workspace_metadata WHERE key = ?", (PROFILE_EXPORT + profile_id,))
         self._event(connection, "profile.deleted", profile_id)
 
     def _profile_state(self, connection, profile: dict, changes: dict, action: str):

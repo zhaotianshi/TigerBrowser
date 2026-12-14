@@ -10,7 +10,7 @@ def configuration(root, *, origin='http://127.0.0.1:8766', listen='127.0.0.1', c
                   browser_mode='disabled', private_network_only=False, allow_client=(),
                   execution_boundary=None,
                   automation_listen=False, automation_port=8767, kernel_root=None, staging_root=None,
-                  client_root=None):
+                  client_root=None, profile_backup_key=None):
     import uvicorn
 
     parsed = urlsplit(origin)
@@ -24,7 +24,7 @@ def configuration(root, *, origin='http://127.0.0.1:8766', listen='127.0.0.1', c
     app = create_app(
         root, origin=origin, private_network_only=private_network_only, allow_client=allow_client,
         browser_mode=browser_mode, execution_boundary=execution_boundary, kernel_root=kernel_root, staging_root=staging_root,
-        client_root=client_root,
+        client_root=client_root, profile_backup_key=profile_backup_key,
         automation=({'host': listen, 'port': automation_port, 'origin': origin,
                      'cert': str(cert) if cert else None, 'key': str(key) if key else None}
                     if automation_listen else None),

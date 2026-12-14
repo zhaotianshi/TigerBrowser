@@ -54,6 +54,7 @@ export interface ProfileSummary {
   kernel: string
   locale: string
   archived: boolean
+  retired?: boolean
   revision: number
   last_launch_at: string | null
   proxy: ProfileProxySummary | null
