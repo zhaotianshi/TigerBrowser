@@ -147,3 +147,97 @@ def test_new_default_does_not_interrupt_an_existing_team_run(workspace, installe
         assert store.get_default_kernel() == kernels.kernel_id(installed[1])
         assert store.get_profile(profile['id'])['kernel'] == kernels.kernel_id(installed[0])
         assert service.repository.latest_run(profile['id'])['state'] == 'running'
+
+@pytest.mark.parametrize('operation', ['locale', 'rebuild'])
+@pytest.mark.parametrize('exact_identity', [False, True])
+def test_identity_reset_keeps_the_previously_used_kernel(workspace, installed, operation, exact_identity):
+    from fastapi.testclient import TestClient
+    from camoufox.studio.team.service import create_app
+    from test_studio_team_service import ORIGIN, login, mutation
+
+    store, _, _, _, profile, _ = workspace
+    profile_id = profile['id']
+    original_kernel = kernels.kernel_id(installed[0])
+    store.set_default_kernel(kernels.kernel_id(installed[1]))
+    identity = {'browser_version': installed[0].version.full_string,
+                'config': {'navigator.platform': 'Win32'}}
+    if exact_identity:
+        identity['kernel'] = original_kernel
+    store.set_identity(profile_id, identity)
+    directory = store.profile_dir(profile_id)
+    directory.mkdir(parents=True)
+    cookies = directory / 'cookies.sqlite'
+    cookies.write_bytes(b'site data')
+
+    with TestClient(create_app(store.root, origin=ORIGIN), base_url=ORIGIN) as client:
+        csrf = login(client)
+        path = '/profiles/' + profile_id
+        assert store.get_profile(profile_id)['kernel'] == ''
+        if operation == 'locale':
+            response = mutation(client, csrf, path, {
+                'revision': profile['revision'], 'data': {'locale': 'zh-CN', 'kernel': ''},
+            })
+        else:
+            response = mutation(client, csrf, path + '/identity', {
+                'revision': profile['revision'], 'action': 'rebuild',
+            })
+        assert response.status_code == 200, response.text
+        edited = store.get_profile(profile_id)
+        assert edited['identity'] is None
+        assert kernels.resolve_kernel(edited) == (installed[0].path / 'browser', original_kernel)
+
+        response = mutation(client, csrf, path, {'revision': edited['revision'], 'data': {'locale': 'en-US'}})
+        assert response.status_code == 200, response.text
+        assert store.get_profile(profile_id)['kernel'] == original_kernel
+        assert cookies.read_bytes() == b'site data'
+
+
+@pytest.mark.parametrize('version', ['152.0.4', '152.0.5'])
+def test_unresolved_historical_kernel_blocks_identity_reset_until_explicit_selection(workspace, installed, version):
+    from fastapi.testclient import TestClient
+    from camoufox.studio.team.service import create_app
+    from test_studio_team_service import ORIGIN, login, mutation
+
+    store, _, _, _, profile, _ = workspace
+    profile_id = profile['id']
+    store.set_default_kernel(kernels.kernel_id(installed[1]))
+    identity = {'browser_version': version, 'config': {'navigator.platform': 'Win32'}}
+    saved = store.set_identity(profile_id, identity)
+
+    with TestClient(create_app(store.root, origin=ORIGIN), base_url=ORIGIN) as client:
+        csrf = login(client)
+        path = '/profiles/' + profile_id
+        edit = {'locale': 'zh-CN'}
+        for endpoint, data in ((path, {'data': edit}), (path + '/identity', {'action': 'rebuild'})):
+            response = mutation(client, csrf, endpoint, {'revision': saved['revision'], **data})
+            assert response.status_code == 409, response.text
+            assert response.json()['error'] == 'profile_kernel_unresolved'
+            assert store.get_profile(profile_id) == saved
+
+        edit['kernel'] = kernels.kernel_id(installed[0])
+        selected = mutation(client, csrf, path, {'revision': saved['revision'], 'data': edit})
+        assert selected.status_code == 200, selected.text
+        assert selected.json()['kernel'] == edit['kernel']
+        assert store.get_profile(profile_id)['identity'] is None
+
+
+def test_previously_launched_profile_without_a_kernel_stays_unassigned(workspace, installed):
+    from uuid import uuid4
+    from fastapi.testclient import TestClient
+    from camoufox.studio.team.service import create_app
+    from test_studio_team_service import ORIGIN, login, mutation, settle
+
+    store, _, _, _, legacy, unstarted = workspace
+    profile_id = legacy['id']
+    store.mark_launched(profile_id)
+    default = kernels.kernel_id(installed[0])
+    store.set_default_kernel(default)
+
+    with TestClient(create_app(store.root, origin=ORIGIN, browser_mode='headless'), base_url=ORIGIN) as client:
+        csrf = login(client)
+        assert store.get_profile(profile_id)['kernel'] == ''
+        assert store.get_profile(unstarted['id'])['kernel'] == default
+        response = mutation(client, csrf, f'/profiles/{profile_id}/start', {'request_id': str(uuid4())})
+        assert response.status_code == 202, response.text
+        assert settle(client, response.json())['error'] == 'profile_kernel_unresolved'
+        assert client.get(f'/team/v1/profiles/{profile_id}').json()['run']['error'] == 'profile_kernel_unresolved'

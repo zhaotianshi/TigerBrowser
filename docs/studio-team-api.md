@@ -93,7 +93,7 @@ API 密钥、网页 Cookie 和签出令牌不能互换。服务器重启、部�
 | `GET /profiles` | 已登录 | 返回 `profiles`；包含可见的普通及归档环境 |
 | `GET /profiles/{profile_id}` | admin | 完整编辑字段、时间、修订号、权限、运行摘要及身份存在标记 |
 | `GET /profiles/{profile_id}/remote` | view | 脱敏环境、远程可用状态、独立窗口路径和当前运行的 WebSocket 路径；详见第 7 节 |
-| `GET/POST /profiles/{profile_id}/identity` | admin | 读取持久身份；或以 `action=rebuild`, `revision` 显式重建 |
+| `GET/POST /profiles/{profile_id}/identity` | admin | 读取持久身份。以 `action=rebuild`、`revision` 显式重建时保留原内核。历史版本无法唯一匹配时返回 `profile_kernel_unresolved` |
 | `POST /profiles/{profile_id}/clone` | admin | `revision`；复制设置到新 ID，不复制身份与网站数据 |
 | `POST /profiles/{profile_id}/delete` | admin | `request_id`, `revision`, `remove_data`；返回 HTTP 202 Task |
 | `GET/POST /profiles/{profile_id}/cookies` | admin | 有效运行的 Cookie 导出/导入，请求为 `cookies` 数组 |

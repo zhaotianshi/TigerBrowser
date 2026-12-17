@@ -1306,9 +1306,12 @@ class ProfileStore:
         with self._connect() as connection:
             return self._get(connection, "profiles", profile_id)
 
-    def uses_team_kernels(self):
+    def uses_team_kernels(self, *, connection=None):
         """Team profiles run only their exact kernel; the debug executable setting never applies."""
-        return bool(self.list_members())
+        if connection is None:
+            with self._connect() as connection:
+                return self.uses_team_kernels(connection=connection)
+        return connection.execute('SELECT 1 FROM team_members LIMIT 1').fetchone() is not None
 
     def workspace_id(self):
         with self._connect() as connection:
@@ -1415,9 +1418,23 @@ class ProfileStore:
             if initialize:
                 for row in connection.execute('SELECT id, data FROM profiles').fetchall():
                     profile = json.loads(row['data'])
-                    if not profile.get('kernel') and profile['identity'] is None:
+                    if (not profile.get('kernel') and profile['identity'] is None
+                            and not profile.get('last_launch_at')):
                         profile['kernel'] = identifier
                         connection.execute('UPDATE profiles SET data = ? WHERE id = ?', (_json(profile), row['id']))
+
+    def _kernel_before_identity_reset(self, connection, profile):
+        identity = profile['identity']
+        if identity is None or not self.uses_team_kernels(connection=connection):
+            return profile['kernel']
+        from .kernels import resolve_kernel, validate_kernel
+
+        # Older profiles can carry their only kernel selection inside the saved identity.
+        selected = identity.get('kernel') or profile['kernel']
+        try:
+            return validate_kernel(selected) if selected else resolve_kernel(profile)[1]
+        except (ValueError, FileNotFoundError):
+            raise ValidationError('profile_kernel_unresolved') from None
 
     def _save_profile(self, connection, data, profile_id=None) -> dict:
         _fields(data, PROFILE_FIELDS)
@@ -1440,9 +1457,13 @@ class ProfileStore:
             if proxy is None:
                 raise ValidationError("The selected proxy does not exist.")
         identity = existing.get("identity")
-        if (any(existing.get(key, '') != values[key] for key in ("os", "locale", "kernel"))
-                or any(existing.get("fingerprint", {}).get(key) != value
-                       for key, value in values["fingerprint"].items() if key not in SCREEN_OPTIONS)):
+        kernel_changed = existing.get('kernel', '') != values['kernel']
+        if identity is not None and (
+                kernel_changed or any(existing[key] != values[key] for key in ('os', 'locale'))
+                or any(existing['fingerprint'].get(key) != value
+                       for key, value in values['fingerprint'].items() if key not in SCREEN_OPTIONS)):
+            if not kernel_changed:
+                values['kernel'] = self._kernel_before_identity_reset(connection, existing)
             identity = None
         timestamp = _now()
         result = {
@@ -1563,7 +1584,8 @@ class ProfileStore:
             profile = self._checked_profile(connection, profile_id, expected_revision)
             return self._profile_state(
                 connection, profile,
-                {"identity": None, "revision": profile["revision"] + 1},
+                {'identity': None, 'kernel': self._kernel_before_identity_reset(connection, profile),
+                 'revision': profile['revision'] + 1},
                 "profile.identity_updated",
             )
 

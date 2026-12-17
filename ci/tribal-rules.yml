@@ -829,7 +829,8 @@ rules:
     title: Profiles retain exact browser builds independently of the new-profile default
     check: manual
     evidence:
-      - "pythonlib/tests/test_studio_kernels.py: exact selection, historical ambiguity, persistent defaults, data preservation and quarantine"
+      - "pythonlib/tests/test_studio_kernels.py: exact selection, identity resets, historical ambiguity, persistent defaults and quarantine"
+      - "https://github.com/zhaotianshi/TigerBrowser/issues/7: legacy profile launch after a locale change"
       - "pythonlib/tests/test_studio_engine.py: two profiles select and record distinct builds despite a global executable path"
       - "pythonlib/tests/test_studio_kernel_cache.py: four-platform digest verification, missing-digest rejection and referenced-kernel retention"
     rationale: >-
@@ -842,9 +843,13 @@ rules:
       version-only identities require one matching installed build. Missing or
       ambiguous builds fail; global activation and development executable paths
       cannot substitute another team kernel. Changing the default affects new
-      profiles only. Explicit kernel changes reset identity but retain website
-      data. Backup digests include the default and initialization never rewrites
-      quarantined or retired workspaces.
+      profiles only. Before an edit or explicit rebuild clears an identity, a
+      team profile retains its previous exact build unless the administrator
+      selected another build. A historical version with no unique installed
+      match leaves the saved identity intact. Initialization leaves previously
+      launched profiles with an unknown build unassigned. Identity resets retain
+      website data. Backup digests include the default and initialization never
+      rewrites quarantined or retired workspaces.
 
   - id: studio-desktop-requires-team-server
     title: Studio ships a server-connected desktop client without a separate serverless product

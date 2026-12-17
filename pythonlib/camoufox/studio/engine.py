@@ -45,6 +45,10 @@ class ProxyCheckError(StudioError):
     """The original proxy failed its mandatory exit check."""
 
 
+class KernelSelectionError(StudioError):
+    """The selected browser build is unavailable or ambiguous."""
+
+
 class MainWorldUnsupportedError(StudioError):
     def __init__(self):
         super().__init__('此环境的实际内核未声明支持主世界执行，请管理员核对该内核的 properties.json；环境未启动。')
@@ -157,7 +161,7 @@ def prepare_launch(store, profile: dict, *, main_world_eval: bool | None = None)
             from .kernels import resolve_kernel
             executable, kernel = resolve_kernel(profile)
     except Exception as error:
-        raise StudioError('环境的指定内核缺失或无法唯一确定。请由管理员安装并选择此环境的精确内核版本。') from error
+        raise KernelSelectionError('环境的指定内核缺失或无法唯一确定。请由管理员安装并选择此环境的精确内核版本。') from error
     if not executable.is_file():
         raise StudioError('设置中的 Camoufox 可执行文件不存在。')
     version = resolve_verstr(executable)
@@ -390,6 +394,8 @@ class BrowserEngine:
                 session.error_code = 'proxy_failed'
             elif isinstance(exception, MainWorldUnsupportedError):
                 session.error_code = 'main_world_unsupported'
+            elif isinstance(exception, KernelSelectionError):
+                session.error_code = 'profile_kernel_unresolved'
             error = public_error(exception)
             self.failure(error)
         finally:

@@ -51,7 +51,7 @@ ERROR_STATUS = {
     'checkout_conflict': 409, 'checkout_incomplete': 409, 'checkout_committing': 409,
     'identity_present': 409, 'unsafe_profile_data': 409, 'invalid_kernel': 400, 'not_found': 404,
     'file_not_found': 404, 'invalid_archive_entry': 400, 'file_limit': 413, 'size_limit': 413,
-    'kernel_not_cached': 404, 'profile_retired': 409,
+    'kernel_not_cached': 404, 'profile_kernel_unresolved': 409, 'profile_retired': 409,
     'profile_transfer_destination': 409, 'profile_transfer_conflict': 409,
     'profile_transfer_proxy_required': 400, 'profile_transfer_runtime': 409,
     'profile_transfer_unavailable': 409,

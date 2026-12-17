@@ -9,7 +9,7 @@ The bundled launcher selects official Camoufox browser archives published with a
 
 ## What you can do
 
-- Keep cookies, site storage and browser settings in separate persistent profiles.
+- Keep cookies, site storage and browser settings in separate persistent profiles. Changing the browser language keeps the profile’s selected build.
 - Assign an HTTP, HTTPS or SOCKS5 proxy to a profile. Proxy passwords are stored in the host's native credential store. A failed proxy check stops the launch.
 - Run profiles headlessly on the server, use Linux remote control through KasmVNC, or check out an authorized profile to run it on a member's computer.
 - Manage member access, select exact browser versions and use the automation API with scoped member keys.
