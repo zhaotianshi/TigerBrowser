@@ -73,6 +73,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   kernel_not_cached: '服务器尚未缓存该内核的此平台安装包。',
   kernel_repository_unsupported: '只支持官方发布的内核。',
   invalid_kernel: '内核标识无效。',
+  profile_kernel_unresolved: '无法确认此环境的原内核。请在环境编辑中选择准确的内核版本。',
   client_not_attached: '桌面客户端尚未连接本机缓存，请重新登录后再试。',
   client_workspace_locked: '另一个客户端进程正在使用本服务器的本机缓存，请先关闭它。',
   workspace_changed: '服务器工作区已变化，请重启客户端。',

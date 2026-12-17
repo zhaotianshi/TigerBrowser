@@ -249,8 +249,10 @@ async def test_shared_execution_revocation_and_encrypted_recovery(workspace, tmp
 async def console_client(store, root):
     client = ProfileStore(root)
     client.save_settings({'executable_path': store.get_settings()['executable_path']})
+    # Console tests exercise the page layout, which Playwright sizes independently of the host screen.
     profile = client.save_profile({'name': 'Console client',
-                                   'os': 'windows' if os.name == 'nt' else 'linux'})
+                                   'os': 'windows' if os.name == 'nt' else 'linux',
+                                   'fingerprint': {'screen_mode': 'native'}})
     engine = BrowserEngine(client, lambda *_: None, lambda *_: None, lambda *_: None)
     errors = []
     try:

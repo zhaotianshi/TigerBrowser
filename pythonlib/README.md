@@ -110,7 +110,8 @@ same engine, and return its changed files when the browser closes.
 
 Profiles generate a recorded-device identity once and reuse it; the server's
 history prevents generated combinations from repeating. Each profile pins an
-exact kernel ID independently of global activation. Each start checks the
+exact kernel ID independently of global activation. Language changes and identity
+rebuilds retain the original build. Each start checks the
 selected HTTP, HTTPS or SOCKS5 proxy. A failed proxy check stops the launch.
 
 Applications borrow running profiles through the

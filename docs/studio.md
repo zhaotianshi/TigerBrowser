@@ -301,7 +301,10 @@ client and relaunch your profiles to apply the change.
 **复制** clones configuration into a new Profile. It creates a new identity on
 first launch and starts with an empty browser directory. It does not duplicate
 cookies or logged-in accounts. Changing OS, locale or advanced fingerprint options
-invalidates the saved identity; editing a name, tags, notes or proxy does not. Resetting the identity is
+invalidates the saved identity and keeps the browser build. If a historical identity
+names only a version and several builds match or none are installed, select the
+exact kernel before saving. Editing a name, tags, notes or proxy leaves the
+identity in place. Resetting the identity is
 explicit and leaves the existing browser data in place.
 
 A team profile records an exact kernel ID such as
