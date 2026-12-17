@@ -318,8 +318,10 @@ def test_profile_list_includes_role_redacted_desktop_summaries(workspace):
 
 def test_identity_clone_and_delete_contracts_enforce_revision_and_stopped_state(workspace):
     store, _, _, _, profile, other = workspace
+    kernel = 'official/152.0.4-beta.31'
     profile = store.set_identity(profile['id'], {
         'browser_version': '152.0.4-beta.31',
+        'kernel': kernel,
         'config': {'navigator.userAgent': 'saved-identity', 'addons': ['C:/private/addon']},
         'options': {'firefox_user_prefs': {}},
     })
@@ -353,6 +355,7 @@ def test_identity_clone_and_delete_contracts_enforce_revision_and_stopped_state(
         assert rebuilt.status_code == 200 and rebuilt.json()['identity_present'] is False
         current = store.get_profile(profile['id'])
         assert current['identity'] is None and current['revision'] == profile['revision'] + 1
+        assert current['kernel'] == kernel
 
         invalid = mutation(client, csrf, '/profiles/' + other['id'] + '/delete', {
             'request_id': str(uuid4()), 'revision': other['revision'], 'remove_data': 'yes',
